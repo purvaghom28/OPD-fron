@@ -1,112 +1,109 @@
 "use client";
 
 import { useState } from "react";
+import axios from "axios";
 
-export default function Notifications() {
-  const [recipientType, setRecipientType] = useState("patient"); // patient | doctor
+export default function Notification() {
   const [patientId, setPatientId] = useState("");
   const [doctorId, setDoctorId] = useState("");
-  const [isReminder, setIsReminder] = useState(false);
   const [message, setMessage] = useState("");
+  const [recipient, setRecipient] = useState({
+    doctor: false,
+    patient: false,
+  });
 
-  const sendNotification = () => {
-    const payload = {
-      recipientType,
-      patientId: recipientType === "patient" ? patientId : null,
-      doctorId: recipientType === "doctor" ? doctorId : null,
-      message: isReminder
-        ? `Lab report is ready for Patient ID: ${patientId}`
-        : message,
-      type: isReminder ? "REPORT_READY_REMINDER" : "CUSTOM_MESSAGE",
-      timestamp: new Date().toISOString(),
-    };
+  // 🔔 Send notification to backend
+  const sendNotification = async () => {
+    if (!patientId && !doctorId) {
+      return alert("Enter patient or doctor ID");
+    }
 
-    console.log("Notification Payload:", payload);
-    alert("Notification sent successfully");
+    if (!message) {
+      return alert("Enter notification message");
+    }
 
-    setMessage("");
-    setPatientId("");
-    setDoctorId("");
-    setIsReminder(false);
+    try {
+      await axios.post("http://localhost:5000/api/lab/send-notification", {
+        patientId,
+        doctorId,
+        message,
+        type: "GENERAL_NOTIFICATION",
+        sendToDoctor: recipient.doctor,
+        sendToPatient: recipient.patient,
+      });
+
+      alert("Notification sent successfully");
+
+      // reset form
+      setPatientId("");
+      setDoctorId("");
+      setMessage("");
+      setRecipient({ doctor: false, patient: false });
+    } catch (err) {
+      console.error(err);
+      alert("Failed to send notification");
+    }
   };
 
   return (
     <div className="bg-white p-6 shadow rounded-xl max-w-xl">
-      <h2 className="text-xl font-semibold mb-4">Send Notifications</h2>
-
-      {/* Recipient Type */}
-      <div className="mb-4">
-        <p className="font-medium mb-2">Send To:</p>
-        <div className="flex gap-4">
-          <label className="flex items-center gap-2">
-            <input
-              type="radio"
-              value="patient"
-              checked={recipientType === "patient"}
-              onChange={() => setRecipientType("patient")}
-            />
-            Patient
-          </label>
-          <label className="flex items-center gap-2">
-            <input
-              type="radio"
-              value="doctor"
-              checked={recipientType === "doctor"}
-              onChange={() => setRecipientType("doctor")}
-            />
-            Doctor
-          </label>
-        </div>
-      </div>
+      <h2 className="text-xl font-semibold mb-4">Send Notification</h2>
 
       {/* Patient ID */}
-      {recipientType === "patient" && (
-        <input
-          className="w-full p-3 border rounded-lg mb-3"
-          placeholder="Patient ID"
-          value={patientId}
-          onChange={(e) => setPatientId(e.target.value)}
-        />
-      )}
+      <input
+        className="w-full p-3 border rounded-lg mb-3"
+        placeholder="Enter Patient ID / Email"
+        value={patientId}
+        onChange={(e) => setPatientId(e.target.value)}
+      />
 
       {/* Doctor ID */}
-      {recipientType === "doctor" && (
-        <input
-          className="w-full p-3 border rounded-lg mb-3"
-          placeholder="Doctor ID"
-          value={doctorId}
-          onChange={(e) => setDoctorId(e.target.value)}
-        />
-      )}
+      <input
+        className="w-full p-3 border rounded-lg mb-3"
+        placeholder="Enter Doctor ID"
+        value={doctorId}
+        onChange={(e) => setDoctorId(e.target.value)}
+      />
 
       {/* Message */}
-      {!isReminder && (
-        <textarea
-          className="w-full p-3 border rounded-lg mb-3"
-          placeholder="Custom message"
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-        />
-      )}
+      <textarea
+        className="w-full p-3 border rounded-lg mb-4"
+        placeholder="Enter notification message"
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+      />
 
-      {/* Reminder Option */}
-      <label className="flex items-center gap-2 mb-4">
-        <input
-          type="checkbox"
-          checked={isReminder}
-          onChange={(e) => setIsReminder(e.target.checked)}
-        />
-        Send reminder: Report is ready
-      </label>
+      {/* Recipients */}
+      <div className="border rounded-lg p-4 mb-4">
+        <p className="font-semibold mb-2">Send To:</p>
 
-      {/* Send Button */}
+        <label className="flex gap-2 items-center mb-2">
+          <input
+            type="checkbox"
+            checked={recipient.doctor}
+            onChange={(e) =>
+              setRecipient({ ...recipient, doctor: e.target.checked })
+            }
+          />
+          Doctor
+        </label>
+
+        <label className="flex gap-2 items-center">
+          <input
+            type="checkbox"
+            checked={recipient.patient}
+            onChange={(e) =>
+              setRecipient({ ...recipient, patient: e.target.checked })
+            }
+          />
+          Patient
+        </label>
+      </div>
+
+      {/* Send button */}
       <button
         onClick={sendNotification}
-        disabled={
-          (recipientType === "patient" && !patientId) ||
-          (recipientType === "doctor" && !doctorId)
-        }
-        className="w-full bg-yellow-600 text-white p-3 rounded-lg disabled:opacity-50"
+        className="w-full bg-purple-600 text-white p-3 rounded-lg"
       >
         Send Notification
       </button>

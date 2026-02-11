@@ -1,57 +1,66 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-
-const initialPatients = [
-  {
-    id: "rahul.sharma@gmail.com",
-    name: "Rahul Sharma",
-    age: 35,
-    gender: "Male",
-    tests: [
-      { name: "Blood Sugar", result: "" },
-      { name: "Hemoglobin", result: "" },
-    ],
-    status: "pending",
-  },
-  {
-    id: "anita.verma@gmail.com",
-    name: "Anita Verma",
-    age: 29,
-    gender: "Female",
-    tests: [
-      { name: "Urine Test", result: "" },
-      { name: "Thyroid", result: "" },
-    ],
-    status: "pending",
-  },
-];
 
 export default function LabReportsPage() {
   const router = useRouter();
-  const [patients, setPatients] = useState(initialPatients);
-  const [selectedPatient, setSelectedPatient] = useState(null);
 
+  const [patients, setPatients] = useState([]);
+  const [selectedPatient, setSelectedPatient] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  // 🔹 Fetch test requests from backend
+  useEffect(() => {
+    fetchPatients();
+  }, []);
+
+  const fetchPatients = async () => {
+    try {
+      const res = await fetch("http://localhost:5000/api/lab/test-requests");
+      const data = await res.json();
+      setPatients(data);
+      setLoading(false);
+    } catch (error) {
+      console.error("Error fetching test requests:", error);
+      setLoading(false);
+    }
+  };
+
+  // 🔹 Handle result change
   const handleResultChange = (index, value) => {
     const updated = { ...selectedPatient };
     updated.tests[index].result = value;
     setSelectedPatient(updated);
   };
 
-  const saveReport = () => {
-    const updatedPatients = patients.map((p) =>
-      p.id === selectedPatient.id
-        ? { ...selectedPatient, status: "completed" }
-        : p
-    );
-    setPatients(updatedPatients);
-    setSelectedPatient(null);
+  // 🔹 Save results to backend DB
+  const saveReport = async () => {
+    try {
+      const res = await fetch("http://localhost:5000/api/lab/save-results", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(selectedPatient),
+      });
+
+      const data = await res.json();
+
+      alert("Report saved successfully");
+
+      // refresh list
+      fetchPatients();
+      setSelectedPatient(null);
+    } catch (error) {
+      console.error("Error saving report:", error);
+    }
   };
 
+  // 🔹 Go to upload report page
   const goToUploadReports = (patientId) => {
     router.push(`/Laboratory/upload-reports?patientId=${patientId}`);
   };
+
+  if (loading) return <p className="p-6">Loading test requests...</p>;
 
   return (
     <div className="p-6 bg-gray-100 min-h-screen">
@@ -61,20 +70,24 @@ export default function LabReportsPage() {
         <table className="w-full border">
           <thead className="bg-gray-200">
             <tr>
-              <th className="p-3 border">Patient ID (Email)</th>
+              <th className="p-3 border">Patient ID</th>
               <th className="p-3 border">Name</th>
               <th className="p-3 border">Tests</th>
+              <th className="p-3 border">Status</th>
               <th className="p-3 border">Actions</th>
             </tr>
           </thead>
+
           <tbody>
             {patients.map((patient) => (
-              <tr key={patient.id}>
-                <td className="p-3 border">{patient.id}</td>
+              <tr key={patient._id}>
+                <td className="p-3 border">{patient.patientId}</td>
                 <td className="p-3 border">{patient.name}</td>
                 <td className="p-3 border">
                   {patient.tests.map((t) => t.name).join(", ")}
                 </td>
+                <td className="p-3 border">{patient.status}</td>
+
                 <td className="p-3 border text-center">
                   <div className="flex justify-center gap-2">
                     <button
@@ -92,7 +105,7 @@ export default function LabReportsPage() {
                     </button>
 
                     <button
-                      onClick={() => goToUploadReports(patient.id)}
+                      onClick={() => goToUploadReports(patient._id)}
                       className="px-4 py-2 rounded-lg bg-purple-600 text-white"
                     >
                       Upload Report
@@ -105,6 +118,7 @@ export default function LabReportsPage() {
         </table>
       </div>
 
+      {/* 🔹 Result Input Modal */}
       {selectedPatient && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center">
           <div className="bg-white w-[500px] p-6 rounded-xl shadow-xl">
@@ -115,7 +129,7 @@ export default function LabReportsPage() {
             </h2>
 
             <div className="mb-4 text-sm">
-              <p><b>Patient ID (Email):</b> {selectedPatient.id}</p>
+              <p><b>Patient ID:</b> {selectedPatient.patientId}</p>
               <p><b>Name:</b> {selectedPatient.name}</p>
               <p><b>Age:</b> {selectedPatient.age}</p>
               <p><b>Gender:</b> {selectedPatient.gender}</p>
@@ -127,7 +141,7 @@ export default function LabReportsPage() {
                   <span className="w-1/2">{test.name}</span>
                   <input
                     className="w-1/2 border p-2 rounded-lg"
-                    value={test.result}
+                    value={test.result || ""}
                     disabled={selectedPatient.status === "completed"}
                     placeholder="Enter Result"
                     onChange={(e) =>
